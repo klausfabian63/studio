@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bildstudio</title>
+
+  <style>
+    :root {
+      --bg: #11111b;
+      --surface: #1e1e2e;
+      --card: #313244;
+      --card-hover: #45475a;
+      --text: #cdd6f4;
+      --muted: #a6adc8;
+      --accent: #89b4fa;
+      --accent-hover: #b4befe;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      overflow: hidden;
+      color: var(--text);
+      background: var(--bg);
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      padding: 10px 12px;
+      color: var(--text);
+      background: var(--card);
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    button:hover {
+      background: var(--card-hover);
+    }
+
+    button.accent {
+      color: var(--bg);
+      background: var(--accent);
+      font-weight: 700;
+    }
+
+    button.accent:hover {
+      background: var(--accent-hover);
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 9px;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--card-hover);
+      border-radius: 8px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    input[type="color"] {
+      width: 42px;
+      height: 36px;
+      padding: 2px;
+      background: var(--card);
+      border: 0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .app {
+      display: flex;
+      height: calc(100vh - 42px);
+    }
+
+    .sidebar {
+      width: 320px;
+      flex: 0 0 320px;
+      overflow-y: auto;
+      padding: 22px;
+      background: var(--surface);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      margin: 5px 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .section {
+      margin: 18px 0 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    .controls {
+      display: grid;
+      gap: 8px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .row > * {
+      flex: 1;
+    }
+
+    .field label,
+    .small-label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+      font-size: 14px;
+    }
+
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-width: 0;
+      padding: 24px;
+    }
+
+    .preview {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--card);
+      border-radius: 12px;
+    }
+
+    canvas {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    #mainCanvas {
+      display: none;
+    }
+
+    .placeholder {
+      padding: 30px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.7;
+    }
+
+    .status {
+      height: 42px;
+      padding: 12px 18px;
+      overflow: hidden;
+      color: var(--muted);
+      background: var(--surface);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .mosaic-dialog {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      grid-template-columns: 330px 1fr;
+      background: var(--bg);
+    }
+
+    .mosaic-dialog.open {
+      display: grid;
+    }
+
+    .mosaic-sidebar {
+      overflow-y: auto;
+      padding: 20px;
+      background: var(--surface);
+    }
+
+    .mosaic-workspace {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      padding: 24px;
+    }
+
+    .mosaic-preview {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--card);
+      border-radius: 12px;
+    }
+
+    .mosaic-footer {
+      padding-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 760px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow: auto;
+      }
+
+      .app {
+        height: auto;
+        min-height: calc(100vh - 42px);
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        flex-basis: auto;
+      }
+
+      .workspace {
+        height: 55vh;
+        min-height: 320px;
+        padding: 12px;
+      }
+
+      .mosaic-dialog.open {
+        grid-template-columns: 1fr;
+        grid-template-rows: 45vh 1fr;
+        overflow-y: auto;
+      }
+
+      .mosaic-sidebar {
+        order: 2;
+      }
+
+      .mosaic-workspace {
+        order: 1;
+        min-height: 45vh;
+        padding: 12px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app">
+    <aside class="sidebar">
+      <h1>Bildstudio</h1>
+      <p class="subtitle">Bilder bearbeiten im Browser</p>
+
+      <div class="controls">
+        <button class="accent" id="openButton">Bild öffnen</button>
+        <input class="hidden" id="fileInput" type="file" accept="image/*">
+
+        <div class="section">BEARBEITUNG</div>
+        <button id="bwButton">In Schwarz-Weiß umwandeln</button>
+        <button id="horizontalButton">Horizontal spiegeln</button>
+        <button id="verticalButton">Vertikal spiegeln</button>
+        <button id="mosaicButton">Mosaik …</button>
+
+        <div class="section">GRÖSSE ÄNDERN</div>
+        <div class="row">
+          <div class="field">
+            <label for="widthInput">Breite</label>
+            <input id="widthInput" type="number" min="1" max="100000">
+          </div>
+          <div class="field">
+            <label for="heightInput">Höhe</label>
+            <input id="heightInput" type="number" min="1" max="100000">
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input id="aspectCheck" type="checkbox" checked>
+          Seitenverhältnis beibehalten
+        </label>
+
+        <button id="resizeButton">Größe anwenden</button>
+        <button id="resetButton">Original wiederherstellen</button>
+
+        <div class="section">SPEICHERN</div>
+        <button class="accent" id="saveButton">Speichern (Strg+S)</button>
+        <button id="saveAsButton">Speichern unter …</button>
+      </div>
+    </aside>
+
+    <section class="workspace">
+      <div class="preview">
+        <div class="placeholder" id="placeholder">
+          Kein Bild geladen<br><br>
+          Öffne ein Bild über die Seitenleiste.
+        </div>
+        <canvas id="mainCanvas"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <div class="status" id="mainStatus">Bereit</div>
+
+  <section class="mosaic-dialog" id="mosaicDialog">
+    <aside class="mosaic-sidebar">
+      <h1>Mosaik</h1>
+      <p class="subtitle">Kacheln gestalten und drehen</p>
+
+      <div class="section">KACHELGRÖSSE</div>
+      <label class="small-label"><span id="tileSizeLabel">60</span> px</label>
+      <input id="tileSize" type="range" min="12" max="200" value="60">
+
+      <div class="section">RAHMENBREITE</div>
+      <label class="small-label"><span id="borderSizeLabel">3</span> px</label>
+      <input id="borderSize" type="range" min="0" max="15" value="3">
+
+      <div class="section">RAHMENFARBE</div>
+      <input id="borderColor" type="color" value="#ffffff">
+
+      <div class="section">DARSTELLUNG</div>
+      <label class="check-row">
+        <input type="radio" name="mosaicMode" value="image" checked>
+        Bildausschnitt je Kachel
+      </label>
+      <label class="check-row">
+        <input type="radio" name="mosaicMode" value="average">
+        Durchschnittsfarbe je Kachel
+      </label>
+
+      <div class="section">AUSGEWÄHLTE KACHEL</div>
+      <p class="small-label" id="selectedTile">Keine Kachel gewählt – bitte anklicken</p>
+
+      <div class="row">
+        <button id="rotateLeft">↺ 90° links</button>
+        <button id="rotateRight">↻ 90° rechts</button>
+      </div>
+      <label class="small-label">Winkel: <span id="angleLabel">0</span>°</label>
+      <input id="angleSlider" type="range" min="0" max="359" value="0">
+
+      <div class="controls" style="margin-top: 8px">
+        <button id="tileColorButton">Kachelfarbe ändern …</button>
+        <button id="tileResetButton">Kachel zurücksetzen</button>
+      </div>
+
+      <div class="section">ALLE KACHELN</div>
+      <div class="row">
+        <button id="randomRotate">Zufällig drehen</button>
+        <button id="rotateAll">Alles ↻ 90°</button>
+      </div>
+      <button id="resetAll" style="width: 100%; margin-top: 8px">
+        Alles zurücksetzen
+      </button>
+
+      <div class="controls" style="margin-top: 16px">
+        <button class="accent" id="applyMosaic">Ins Hauptfenster übernehmen</button>
+        <button id="saveMosaic">Mosaik speichern …</button>
+        <button id="closeMosaic">Zurück</button>
+      </div>
+    </aside>
+
+    <div class="mosaic-workspace">
+      <div class="mosaic-preview">
+        <canvas id="mosaicCanvas"></canvas>
+      </div>
+      <div class="mosaic-footer" id="mosaicStatus"></div>
+    </div>
+  </section>
+
+  <input class="hidden" id="colorInput" type="color">
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const mainCanvas = $("mainCanvas");
+    const mainCtx = mainCanvas.getContext("2d", { willReadFrequently: true });
+    const mosaicCanvas = $("mosaicCanvas");
+    const mosaicCtx = mosaicCanvas.getContext("2d", { willReadFrequently: true });
+
+    let originalCanvas = null;
+    let currentCanvas = null;
+    let currentFileName = "bild.png";
+
+    let mosaicSource = null;
+    let mosaicResult = null;
+    let tileSize = 60;
+    let selectedTile = null;
+    let rotations = new Map();
+    let overrides = new Map();
+    let outputWidth = 0;
+    let outputHeight = 0;
+
+    function cloneCanvas(source) {
+      const copy = document.createElement("canvas");
+      copy.width = source.width;
+      copy.height = source.height;
+      copy.getContext("2d").drawImage(source, 0, 0);
+      return copy;
+    }
+
+    function setStatus(text) {
+      $("mainStatus").textContent = text;
+    }
+
+    function updateMainPreview() {
+      if (!currentCanvas) return;
+
+      mainCanvas.width = currentCanvas.width;
+      mainCanvas.height = currentCanvas.height;
+      mainCtx.clearRect(0, 0, mainCanvas.width, mainCanvas.height);
+      mainCtx.drawImage(currentCanvas, 0, 0);
+      mainCanvas.style.display = "block";
+      $("placeholder").classList.add("hidden");
+
+      $("widthInput").value = currentCanvas.width;
+      $("heightInput").value = currentCanvas.height;
+    }
+
+    function requireImage() {
+      if (currentCanvas) return true;
+      alert("Bitte öffne zuerst ein Bild.");
+      return false;
+    }
+
+    $("openButton").addEventListener("click", () => $("fileInput").click());
+
+    $("fileInput").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+
+        originalCanvas = cloneCanvas(canvas);
+        currentCanvas = canvas;
+        currentFileName = file.name || "bild.png";
+
+        updateMainPreview();
+        setStatus(`Geladen: ${currentFileName}`);
+      };
+      image.onerror = () => alert("Das Bild konnte nicht geladen werden.");
+      image.src = URL.createObjectURL(file);
+    });
+
+    $("bwButton").addEventListener("click", () => {
+      if (!requireImage()) return;
+
+      const imageData = currentCanvas.getContext("2d")
+        .getImageData(0, 0, currentCanvas.width, currentCanvas.height);
+      const data = imageData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const gray = Math.round(
+          data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114
+        );
+        data[i] = data[i + 1] = data[i + 2] = gray;
+      }
+
+      currentCanvas.getContext("2d").putImageData(imageData, 0, 0);
+      updateMainPreview();
+      setStatus("Bild in Schwarz-Weiß umgewandelt");
+    });
+
+    function flipImage(horizontal) {
+      if (!requireImage()) return;
+
+      const result = document.createElement("canvas");
+      result.width = currentCanvas.width;
+      result.height = currentCanvas.height;
+      const ctx = result.getContext("2d");
+
+      if (horizontal) {
+        ctx.translate(result.width, 0);
+        ctx.scale(-1, 1);
+      } else {
+        ctx.translate(0, result.height);
+        ctx.scale(1, -1);
+      }
+
+      ctx.drawImage(currentCanvas, 0, 0);
+      currentCanvas = result;
+      updateMainPreview();
+      setStatus(horizontal ? "Bild horizontal gespiegelt" : "Bild vertikal gespiegelt");
+    }
+
+    $("horizontalButton").addEventListener("click", () => flipImage(true));
+    $("verticalButton").addEventListener("click", () => flipImage(false));
+
+    $("resizeButton").addEventListener("click", () => {
+      if (!requireImage()) return;
+
+      let width = Number($("widthInput").value);
+      let height = Number($("heightInput").value);
+
+      if (!Number.isInteger(width) || !Number.isInteger(height) ||
+          width < 1 || height < 1) {
+        alert("Bitte gültige Breite und Höhe eingeben.");
+        return;
+      }
+
+      if ($("aspectCheck").checked) {
+        const factor = Math.min(
+          width / currentCanvas.width,
+          height / currentCanvas.height
+        );
+        width = Math.max(1, Math.round(currentCanvas.width * factor));
+        height = Math.max(1, Math.round(currentCanvas.height * factor));
+      }
+
+      const result = document.createElement("canvas");
+      result.width = width;
+      result.height = height;
+      result.getContext("2d").drawImage(currentCanvas, 0, 0, width, height);
+
+      currentCanvas = result;
+      updateMainPreview();
+      setStatus(`Neue Größe: ${width} × ${height} Pixel`);
+    });
+
+    $("resetButton").addEventListener("click", () => {
+      if (!originalCanvas) return;
+      currentCanvas = cloneCanvas(originalCanvas);
+      updateMainPreview();
+      setStatus("Original wiederhergestellt");
+    });
+
+    function downloadCanvas(canvas, name) {
+      const link = document.createElement("a");
+      link.download = name;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    }
+
+    $("saveButton").addEventListener("click", () => {
+      if (!requireImage()) return;
+      downloadCanvas(currentCanvas, currentFileName.replace(/\.[^.]+$/, "") + ".png");
+      setStatus("Bild gespeichert");
+    });
+
+    $("saveAsButton").addEventListener("click", () => {
+      if (!requireImage()) return;
+      const name = prompt("Dateiname:", "bild.png");
+      if (name) {
+        downloadCanvas(currentCanvas, name.toLowerCase().endsWith(".png") ? name : name + ".png");
+        setStatus("Bild gespeichert");
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        $("saveButton").click();
+      }
+    });
+
+    // ---------------- Mosaik ----------------
+
+    function tileKey(row, col) {
+      return `${row},${col}`;
+    }
+
+    function openMosaic() {
+      if (!requireImage()) return;
+
+      mosaicSource = cloneCanvas(currentCanvas);
+
+      // Begrenze die Mosaikquelle wie in der Python-Version auf maximal 1000 × 1000.
+      if (mosaicSource.width > 1000 || mosaicSource.height > 1000) {
+        const factor = Math.min(1000 / mosaicSource.width, 1000 / mosaicSource.height);
+        const scaled = document.createElement("canvas");
+        scaled.width = Math.max(1, Math.round(mosaicSource.width * factor));
+        scaled.height = Math.max(1, Math.round(mosaicSource.height * factor));
+        scaled.getContext("2d").drawImage(mosaicSource, 0, 0, scaled.width, scaled.height);
+        mosaicSource = scaled;
+      }
+
+      rotations.clear();
+      overrides.clear();
+      selectedTile = null;
+      $("tileSize").value = 60;
+      $("borderSize").value = 3;
+      $("borderColor").value = "#ffffff";
+      $("mosaicDialog").classList.add("open");
+      renderMosaic();
+    }
+
+    $("mosaicButton").addEventListener("click", openMosaic);
+    $("closeMosaic").addEventListener("click", () => {
+      $("mosaicDialog").classList.remove("open");
+    });
+
+    function getMosaicMode() {
+      return document.querySelector('input[name="mosaicMode"]:checked').value;
+    }
+
+    function renderMosaic() {
+      if (!mosaicSource) return;
+
+      tileSize = Math.min(
+        Number($("tileSize").value),
+        mosaicSource.width,
+        mosaicSource.height
+      );
+
+      $("tileSizeLabel").textContent = tileSize;
+      $("borderSizeLabel").textContent = $("borderSize").value;
+
+      const rows = Math.floor(mosaicSource.height / tileSize);
+      const cols = Math.floor(mosaicSource.width / tileSize);
+      outputWidth = cols * tileSize;
+      outputHeight = rows * tileSize;
+
+      const border = Math.min(
+        Number($("borderSize").value),
+        Math.floor((tileSize - 1) / 2)
+      );
+      const inside = tileSize - 2 * border;
+
+      mosaicCanvas.width = outputWidth;
+      mosaicCanvas.height = outputHeight;
+
+      const borderColor = $("borderColor").value;
+      mosaicCtx.fillStyle = borderColor;
+      mosaicCtx.fillRect(0, 0, outputWidth, outputHeight);
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const key = tileKey(row, col);
+          const x = col * tileSize;
+          const y = row * tileSize;
+
+          if (overrides.has(key)) {
+            mosaicCtx.fillStyle = overrides.get(key);
+            mosaicCtx.fillRect(x + border, y + border, inside, inside);
+            continue;
+          }
+
+          if (getMosaicMode() === "average") {
+            const tileData = mosaicSource.getContext("2d")
+              .getImageData(x, y, tileSize, tileSize).data;
+
+            let r = 0, g = 0, b = 0;
+            const pixels = tileSize * tileSize;
+
+            for (let i = 0; i < tileData.length; i += 4) {
+              r += tileData[i];
+              g += tileData[i + 1];
+              b += tileData[i + 2];
+            }
+
+            mosaicCtx.fillStyle = `rgb(${Math.round(r / pixels)},${Math.round(g / pixels)},${Math.round(b / pixels)})`;
+            mosaicCtx.fillRect(x + border, y + border, inside, inside);
+          } else {
+            const angle = (rotations.get(key) || 0) * Math.PI / 180;
+
+            mosaicCtx.save();
+            mosaicCtx.beginPath();
+            mosaicCtx.rect(x + border, y + border, inside, inside);
+            mosaicCtx.clip();
+
+            mosaicCtx.translate(x + tileSize / 2, y + tileSize / 2);
+            mosaicCtx.rotate(angle);
+            mosaicCtx.drawImage(
+              mosaicSource,
+              x, y, tileSize, tileSize,
+              -tileSize / 2, -tileSize / 2, tileSize, tileSize
+            );
+            mosaicCtx.restore();
+          }
+        }
+      }
+
+      mosaicResult = cloneCanvas(mosaicCanvas);
+
+      if (selectedTile) {
+        const [row, col] = selectedTile;
+        mosaicCtx.strokeStyle = "#89b4fa";
+        mosaicCtx.lineWidth = Math.max(2, tileSize * 0.04);
+        mosaicCtx.fillStyle = "rgba(137,180,250,0.18)";
+        mosaicCtx.fillRect(col * tileSize, row * tileSize, tileSize, tileSize);
+        mosaicCtx.strokeRect(col * tileSize, row * tileSize, tileSize, tileSize);
+      }
+
+      $("mosaicStatus").textContent =
+        `${cols} × ${rows} Kacheln  |  Kachel ${tileSize} px  |  Rahmen ${border} px  |  ${outputWidth} × ${outputHeight} Pixel` +
+        (getMosaicMode() === "average" ? "  |  Drehung sichtbar im Bildausschnitt-Modus" : "");
+
+      updateSelectedTileLabel();
+    }
+
+    function updateSelectedTileLabel() {
+      if (!selectedTile) {
+        $("selectedTile").textContent = "Keine Kachel gewählt – bitte anklicken";
+        $("angleLabel").textContent = "0";
+        $("angleSlider").value = 0;
+        return;
+      }
+
+      const [row, col] = selectedTile;
+      const angle = rotations.get(tileKey(row, col)) || 0;
+      $("selectedTile").textContent = `Zeile ${row + 1}, Spalte ${col + 1}`;
+      $("angleLabel").textContent = angle;
+      $("angleSlider").value = angle;
+    }
+
+    mosaicCanvas.addEventListener("click", (event) => {
+      if (!outputWidth || !outputHeight) return;
+
+      const rect = mosaicCanvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * mosaicCanvas.width / rect.width;
+      const y = (event.clientY - rect.top) * mosaicCanvas.height / rect.height;
+
+      const col = Math.floor(x / tileSize);
+      const row = Math.floor(y / tileSize);
+      const cols = Math.floor(outputWidth / tileSize);
+      const rows = Math.floor(outputHeight / tileSize);
+
+      if (row >= 0 && row < rows && col >= 0 && col < cols) {
+        selectedTile = [row, col];
+        renderMosaic();
+      }
+    });
+
+    function setSelectedAngle(angle) {
+      if (!selectedTile) {
+        alert("Bitte zuerst eine Kachel anklicken.");
+        return;
+      }
+
+      const key = tileKey(...selectedTile);
+      angle = (angle + 360) % 360;
+
+      if (angle === 0) rotations.delete(key);
+      else rotations.set(key, angle);
+
+      renderMosaic();
+    }
+
+    $("rotateLeft").addEventListener("click", () => {
+      if (!selectedTile) return alert("Bitte zuerst eine Kachel anklicken.");
+      setSelectedAngle((rotations.get(tileKey(...selectedTile)) || 0) + 90);
+    });
+
+    $("rotateRight").addEventListener("click", () => {
+      if (!selectedTile) return alert("Bitte zuerst eine Kachel anklicken.");
+      setSelectedAngle((rotations.get(tileKey(...selectedTile)) || 0) - 90);
+    });
+
+    $("angleSlider").addEventListener("input", (event) => {
+      if (selectedTile) setSelectedAngle(Number(event.target.value));
+    });
+
+    $("tileColorButton").addEventListener("click", () => {
+      if (!selectedTile) return alert("Bitte zuerst eine Kachel anklicken.");
+
+      const picker = $("colorInput");
+      picker.value = overrides.get(tileKey(...selectedTile)) || "#89b4fa";
+      picker.oninput = () => {
+        overrides.set(tileKey(...selectedTile), picker.value);
+        renderMosaic();
+      };
+      picker.click();
+    });
+
+    $("tileResetButton").addEventListener("click", () => {
+      if (!selectedTile) return alert("Bitte zuerst eine Kachel anklicken.");
+      const key = tileKey(...selectedTile);
+      rotations.delete(key);
+      overrides.delete(key);
+      renderMosaic();
+    });
+
+    $("randomRotate").addEventListener("click", () => {
+      const rows = Math.floor(mosaicSource.height / tileSize);
+      const cols = Math.floor(mosaicSource.width / tileSize);
+      rotations.clear();
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const angle = [0, 90, 180, 270][Math.floor(Math.random() * 4)];
+          if (angle) rotations.set(tileKey(row, col), angle);
+        }
+      }
+
+      renderMosaic();
+    });
+
+    $("rotateAll").addEventListener("click", () => {
+      const rows = Math.floor(mosaicSource.height / tileSize);
+      const cols = Math.floor(mosaicSource.width / tileSize);
+
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          const key = tileKey(row, col);
+          const angle = ((rotations.get(key) || 0) - 90 + 360) % 360;
+          if (angle) rotations.set(key, angle);
+          else rotations.delete(key);
+        }
+      }
+
+      renderMosaic();
+    });
+
+    $("resetAll").addEventListener("click", () => {
+      rotations.clear();
+      overrides.clear();
+      renderMosaic();
+    });
+
+    $("applyMosaic").addEventListener("click", () => {
+      if (!mosaicResult) return;
+
+      currentCanvas = cloneCanvas(mosaicResult);
+      updateMainPreview();
+      $("mosaicDialog").classList.remove("open");
+      setStatus("Mosaik übernommen");
+    });
+
+    $("saveMosaic").addEventListener("click", () => {
+      if (!mosaicResult) return;
+      downloadCanvas(mosaicResult, "mosaik.png");
+    });
+
+    ["tileSize", "borderSize", "borderColor"].forEach((id) => {
+      $(id).addEventListener("input", renderMosaic);
+    });
+
+    document.querySelectorAll('input[name="mosaicMode"]').forEach((radio) => {
+      radio.addEventListener("change", renderMosaic);
+    });
+  </script>
+</body>
+</html>
